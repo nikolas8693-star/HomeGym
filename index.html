@@ -636,8 +636,8 @@ function renderWorkout(){
 let dTab="settimana";
 function renderDiet(){
   const D=S.diet;const tabs=[["settimana","Settimana"]];if(D.cal.targets.length||D.cal.notes.length)tabs.push(["consigli","Obiettivi e consigli"]);
-  if(D.weight)tabs.push(["peso","Diario peso"]);
-  D.tables.forEach((t,i)=>{if(!(D.weight&&t.title===D.weight.title))tabs.push(["t"+i,t.title])});
+  tabs.push(["peso","Diario peso"]);
+  D.tables.forEach((t,i)=>{if(!((D.weight&&t.title===D.weight.title)||/diario/i.test(t.title)))tabs.push(["t"+i,t.title])});
   $("#dtabs").innerHTML=tabs.map(([k,n])=>`<button class="tab${k===dTab?" on":""}" data-k="${k}">${esc(n)}</button>`).join("");
   $("#dtabs").querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{dTab=b.dataset.k;renderDiet()}));
   const B=$("#dbody");
@@ -652,10 +652,16 @@ function renderDiet(){
 function tableHTML(t){
   return `${t.pre.map(p=>`<p class="muted small">${esc(p)}</p>`).join("")}<div class="tablewrap"><table><thead><tr>${t.head.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${t.body.map(r=>`<tr>${r.map(v=>`<td class="${typeof v==="number"?"n":""}">${esc(fmtCell(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
+function legacyWeight(){
+  const out={rows:[],target:null};const t=(S.diet.tables||[]).find(x=>/diario/i.test(x.title));if(!t)return out;
+  [t.head,...t.body].forEach(r=>{(r||[]).forEach((v,i)=>{if(/peso obiettivo/i.test(String(v))&&typeof r[i+1]==="number")out.target=r[i+1]})});
+  t.body.forEach(r=>{if(r&&typeof r[0]==="number"&&typeof r[2]==="number")out.rows.push({w:r[0],date:typeof r[1]==="string"&&/^\d{4}-/.test(r[1])?r[1]:null,kg:r[2]})});
+  return out;
+}
 function wKey(){return "peso|"+(S.diet&&S.diet.file||"")}
 function loadWeights(){
   let st=store.get(wKey());
-  if(!st){const W=S.diet.weight||{rows:[],target:null};const old=store.get("weights|"+S.diet.file)||{};const entries=[];
+  if(!st){const W=S.diet.weight||legacyWeight();const old=store.get("weights|"+S.diet.file)||{};const entries=[];
     (W.rows||[]).forEach(r=>{const o=old[r.w]||{};const kgRaw=o.kg??r.kg;const kg=kgRaw===""||kgRaw==null?null:+String(kgRaw).replace(",",".");if(kg==null||isNaN(kg))return;
       let date=o.date||r.date;if(!date){const d=new Date(S.start+"T12:00:00");d.setDate(d.getDate()+(+r.w-1)*7);date=isoOf(d)}entries.push({id:Math.random().toString(36).slice(2),date,kg})});
     st={target:W.target,entries};store.set(wKey(),st)}
